@@ -9,6 +9,9 @@ python3 - <<'PY'
 import plistlib, pathlib
 p = pathlib.Path('output/ios/Chronos/Chronos-Info.plist')
 data = plistlib.loads(p.read_bytes())
+for key in ["NSCameraUsageDescription", "NSMicrophoneUsageDescription", "NSPhotoLibraryUsageDescription"]:
+    if not data.get(key):
+        data.pop(key, None)
 for suffix in ['', '~ipad']:
     data['UISupportedInterfaceOrientations'+suffix] = ['UIInterfaceOrientation'+d for d in ['Portrait','LandscapeLeft','LandscapeRight']]
 p.write_bytes(plistlib.dumps(data))
