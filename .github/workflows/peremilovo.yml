@@ -24,12 +24,14 @@ jobs:
           unzip -q engine.zip
           mv Godot_v4.8-stable_linux.x86_64 godot
           chmod +x godot
+          mkdir -p "$HOME/.local/share/godot/export_templates/4.8.stable"
           unzip -qjo templates.tpz 'templates/web_nothreads_*.zip' -d "$HOME/.local/share/godot/export_templates/4.8.stable"
       - name: Import, verify input and export Web
         run: |
           mkdir -p output/web
           "$RUNNER_TEMP/godot" --headless --path Godot --import
           "$RUNNER_TEMP/godot" --headless --path Godot --script ../tools/touch_test.gd
+          "$RUNNER_TEMP/godot" --headless --path Godot --script ../tools/walk_test.gd
           "$RUNNER_TEMP/godot" --headless --path Godot --export-release Web
           cp Godot/credits.txt output/web/
       - uses: actions/checkout@v4
