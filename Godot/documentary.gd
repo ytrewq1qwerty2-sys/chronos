@@ -42,6 +42,7 @@ func setup(parent):
 	firewood.max_distance=13
 	firewood.unit_size=2
 	valley.setup(world)
+	camera.far=4000
 	camera.physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF
 	for i in chapters.size():
 		soundtracks.append(load("res://voice/%d.ogg"%i))
@@ -82,7 +83,9 @@ func begin():
 		chapter=0
 		seconds=0
 	elif save.has_section_key("story","position"):
-		world.observer.position=save.get_value("story","position")
+		var saved:Vector3=save.get_value("story","position")
+		saved.y=world.height(saved.x,saved.z)+.16
+		world.observer.position=saved
 		world.observer.rotation.y=save.get_value("story","yaw")
 		world.observer.reset_physics_interpolation()
 	firewood.play()
@@ -125,7 +128,8 @@ func jump(index:int, at:=0.0):
 	people.sync(index,seconds)
 	people.visible=index<6
 	for puff in smoke:puff.visible=index<6
-	world.env.fog_density=[.004,.005,.0013,.006,.0016,.0012,.003,.00125][index]
+	base_fog=[.004,.005,.00027,.006,.00029,.00032,.003,.00021][index]
+	world.env.fog_density=base_fog
 	for plume in haze:plume.visible=index in [2,4]
 	world.env.ambient_light_energy=.64
 	world.env.background_energy_multiplier=.72
@@ -173,6 +177,8 @@ func apply_volume():
 	wind.volume_db=gain-17
 	firewood.volume_db=gain-7
 
+var base_fog:=.004
+
 func _process(delta):
 	if not world or not world.playing:return
 	if not blocked and (not paused or exploring):
@@ -195,6 +201,7 @@ func _process(delta):
 		if checkpoint_time>=4:
 			checkpoint_time=0
 			store()
+	world.env.fog_density=base_fog if cinema and not exploring else lerpf(.004,.00052,smoothstep(35,100,-world.observer.position.x))
 	var eye=get_viewport().get_camera_3d()
 	if eye:
 		snow.global_position=eye.global_position+Vector3.UP*4
@@ -212,17 +219,29 @@ func _shot():
 		camera.fov=49-5*dusk
 		camera.look_at_from_position(Vector3(-3.2,world.height(-3.2,4)+1.55,4),Vector3(-5,world.height(-6,-6)+1.66,-2))
 		return
-	if chapter==7:
-		camera.fov=43-t*4
-		camera.look_at_from_position(Vector3(-12+t*8,22,-100),Vector3(-16,-5,-235))
+	if chapter in [2,4,5,7]:
+		panorama(chapter,t)
 		return
-	var p:Vector3=[Vector3(0,2,5),Vector3(-2,3,10),Vector3(-15,23,-101),Vector3(2,2,3),Vector3(14,22,-94),Vector3(-25,24,-109),Vector3(19,1.9,-14),Vector3(20,1.65,-13)][chapter]
-	var aim:Vector3=[Vector3(2,1,-3),Vector3(-6,2,-6),Vector3(-30,-4,-235),Vector3(4.4,1,-2.5),Vector3(-130,-8,-154),Vector3(-83,1,-354),Vector3(20.8,1.35,-19),Vector3(20.8,1.35,-19)][chapter]
-	p.x+=t*(5 if chapter in [2,4,5] else 1.25)
-	if chapter not in [2,4,5]:
-		p.y+=world.height(p.x,p.z)
-		aim.y+=world.height(aim.x,aim.z)
-	camera.fov=(27 if chapter==5 else (44 if chapter==2 else 53))-t*4
+	var p:Vector3={0:Vector3(0,2,5),1:Vector3(-2,3,10),3:Vector3(2,2,3),6:Vector3(19,1.9,-14)}[chapter]
+	var aim:Vector3={0:Vector3(2,1,-3),1:Vector3(-6,2,-6),3:Vector3(4.4,1,-2.5),6:Vector3(20.8,1.35,-19)}[chapter]
+	p.x+=t*1.25
+	p.y+=world.height(p.x,p.z)
+	aim.y+=world.height(aim.x,aim.z)
+	camera.fov=53-t*4
+	camera.look_at_from_position(p,aim)
+
+func panorama(index:int,t:float):
+	# Camera and target in local east, height and south, measured in metres.
+	var views={
+		2:[Vector3(28,32,358),Vector3(-1010,-58,1110),24],
+		4:[Vector3(-700,35,1080),Vector3(-490,-52,525),31],
+		5:[Vector3(-630,35,800),Vector3(-1010,-39,1300),25],
+		7:[Vector3(28,32,358),Vector3(-1010,-58,1110),24]
+	}
+	var p:Vector3=views[index][0]
+	var aim:Vector3=views[index][1]
+	p.z-=t*18
+	camera.fov=views[index][2]-t*2
 	camera.look_at_from_position(p,aim)
 
 func _weather():
@@ -239,13 +258,13 @@ func _weather():
 	# Atmospheric illustration only. No claims about the location of fires.
 	for i in 2:
 		var plume=_particles(36,16,30,Color(.25,.26,.29,.26),Vector3(.58,1,.05),3.7)
-		plume.position=Vector3(-108+i*160,-8,-310)
+		plume.position=Vector3(-980,-45,730+i*520)
 		plume.preprocess=12
 		plume.visible=false
 		haze.append(plume)
 	for c in world.CABINS:
 		var puff=_particles(34,7,1.3,Color(.83,.86,.92,.19),Vector3(.45,1,.1),.92)
-		puff.position=Vector3(c.x,world.relief(c.x,c.y)-.12,c.y)+Vector3(-.86,6.42,-.915).rotated(Vector3.UP,c.z)
+		puff.position=Vector3(c.x,world.terrace(c.x,c.y)-.12,c.y)+Vector3(-.86,6.42,-.915).rotated(Vector3.UP,c.z)
 		puff.preprocess=4
 		smoke.append(puff)
 

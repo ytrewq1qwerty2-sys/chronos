@@ -1,23 +1,53 @@
-"""blender -b -P tools/valley.py. Distant landscape, track bed and memorial."""
-import bpy, json, math, random, os
+"""python tools/valley.py --sample then blender -b -P tools/valley.py."""
+import json, math, random, os, sys
 from math import sin, cos, pi
 from random import uniform as u, choice as pick
+from pathlib import Path
+
+folder=Path("Godot/valley")
+points=json.loads((folder/"landmarks.json").read_text())
+# 32 m cells keep the sampling near the native resolution of GLO-30.
+step=32
+x0,z0=-2592,-2688
+nx,nz=129,105
+if "--sample" in sys.argv:
+    import numpy as np
+    from PIL import Image
+    x=np.arange(nx)*step+x0
+    z=np.arange(nz)*step+z0
+    lat=math.radians(56.301)
+    f=1/298.257223563
+    e2=f*(2-f)
+    w=math.sqrt(1-e2*sin(lat)**2)
+    a=6378137
+    rows=(57-56.301-np.degrees(x/(a*(1-e2)/w**3)))*3600
+    cols=(.499952+np.degrees(z[:,None]/(a*cos(lat)/w)))*2400
+    r,c=rows.astype(int),cols.astype(int)
+    source=np.asarray(Image.open("output/godot/terrain.tif"))
+    near=source[r,c]*(1-rows+r)+source[r+1,c]*(rows-r)
+    far=source[r,c+1]*(1-rows+r)+source[r+1,c+1]*(rows-r)
+    h=near*(1-cols+c)+far*(cols-c)
+    assert h.shape==(nz,nx) and np.isfinite(h).all()
+    assert abs(h[-z0//step,-x0//step]-187.645)<.002
+    print("GLO-30", h.shape,h.min(),h.max(),h[-z0//step,-x0//step])
+    (folder/"relief.json").write_text(json.dumps((h-187.645).ravel().round(3).tolist(),separators=(",",":"))+"\n")
+    sys.exit()
+
+import bpy
 random.seed(1941)
 bpy.ops.wm.read_factory_settings(use_empty=True)
-dem=json.load(open("Godot/art/terrain.json"))
+dem=json.loads((folder/"relief.json").read_text())
 def ground(x,z):
-    a,b=[min(max(64+p/5,0),127.99) for p in (x,z)]
-    i=int(a)+129*int(b)
+    a=min(max((x-x0)/step,0),nx-1.0001)
+    b=min(max((z-z0)/step,0),nz-1.0001)
+    i=int(a)+nx*int(b)
     def row(j): return dem[j]*(1-a%1)+dem[j+1]*(a%1)
-    return row(i)*(1-b%1)+row(i+129)*(b%1)-dem[8320]
-def hill(x,z):
-    d=max(0,-320-z)
-    # Compressed profile informed by Copernicus samples over the next 1.2 km.
-    if d == 0:
-        return ground(x,z)+1.4
-    t=min(1,d/88)
-    return (ground(x,-320)+1.4)*(1-t)+t*(-3+min(53,max(0,d-103)*.176)+3.5*sin(.021*x+.016*z)+1.9*cos(z*.06))
-
+    return row(i)*(1-b%1)+row(i+nx)*(b%1)
+def line(name,x):
+    seq=points[name]
+    for (a,b),(c,d) in zip(seq,seq[1:]):
+        if x<=c: return b+max(0,(x-a)/(c-a))*(d-b)
+    return seq[-1][1]
 verts,faces,colors=[],[],[]
 def face(col,*points):
     start=len(verts)
@@ -28,6 +58,8 @@ def save(name):
     mesh=bpy.data.meshes.new(name)
     mesh.from_pydata(verts,[],faces)
     mesh.update()
+    if name=="Valley":
+        for f in mesh.polygons: f.use_smooth=True
     attr=mesh.color_attributes.new(name="Tint",type="BYTE_COLOR",domain="POINT")
     for p,rgb in zip(attr.data,colors): p.color_srgb=(*[c/255 for c in rgb],1)
     obj=bpy.data.objects.new(name,mesh)
@@ -61,37 +93,72 @@ def house(x,y,z,w,d,h,factory=False):
         if factory:
             r=y+3.13+3.45*k
             face("bdab93",(a,r,z+d+.1),(b,r,z+d+.1),(b,r+.23,z+d+.1),(a,r+.23,z+d+.1))
-# Far bank on the edge of the sampled DSM, extrapolated skyline.
-for z in range(-272,-781,-8):
-    a=[(x,hill(x,z),z) for x in range(-320,321,8)]
-    b=[(x,hill(x,z-8),z-8) for x in range(-320,321,8)]
-    strip(a,b,"adbcc9" if z>-322 else "b9c9d6")
-# Follow broad contour lines in loose clusters, retaining the break by the mill.
-for row in range(6):
-    for x in range(-302,303,18):
-        if random.random()>.62 or (row<2 and -148<x<70): continue
-        t=x+u(-4,4)
-        l=-355-row*47+u(-12,12)+13*sin(t*.022+row)
-        house(t,hill(t,l),l,u(3.2,6.6),u(3,5),u(3.1,4.4))
-for x in [-117,-59]:
-    z=-354
-    y=hill(x,z)
-    house(x,y,z,27,6,11,True)
-x,z=-84,-372
-y=hill(x,z)
+# Keep the village mesh in the central square. The short skirts under the seam
+# conceal sub-cell differences between its 5 m interpolation and the 32 m grid.
+for j in range(nz):
+    z=z0+j*step
+    for i in range(nx):
+        x=x0+i*step
+        y=ground(x,z)
+        if max(abs(x),abs(z))==320:y-=1
+        if -2010<x<1210 and abs(z-line("canal",x))<85:
+            y=min(y,-58.8)
+        verts.append((x,-z,y))
+        # Mottled snow, wooded slopes and a darker floodplain.
+        a=min(1,max(0,(y+59)/12))
+        value=round(154+32*a+8*sin(x*.023)*cos(z*.014)+u(-5,5))
+        colors.append((value-7,value+3,value+15))
+        if i and j and not (-320<x<=320 and -320<z<=320):
+            k=j*nx+i
+            faces.append((k-nx-1,k-1,k,k-nx))
+for side in [-320,320]:
+    for axis in (0,1):
+        a=[]
+        for t in range(-320,321,32):
+            x,z=(side,t) if axis else (t,side)
+            a.append((x,ground(x,z)+3,z))
+        strip(a,[(x,y-8,z) for x,y,z in a],"b1bfcb")
+save("Valley")
+# Restrict illustrative roofs to the mapped settlement bands. Individual yards unknown.
+features=json.loads(Path("research/cartography/1941.geojson").read_text())["features"]
+occupied=[]
+for feature in features:
+    if "ось застройки" not in feature["properties"]["name"]: continue
+    axis=[((lat-56.301)*111350,(lon-37.499952)*61900) for lon,lat in feature["geometry"]["coordinates"]]
+    town=feature["properties"]["name"].startswith("Яхрома")
+    for (a,b),(c,d) in zip(axis,axis[1:]):
+        for i in range(round(math.hypot(c-a,d-b)/(7 if town else 16))):
+            t=random.random()
+            x=a+(c-a)*t
+            z=b+(d-b)*t+pick([-1,1])*u(24,184 if town else 61)
+            if max(abs(x),abs(z))<335 or abs(x+1270)<165 and abs(z+1000)<130:continue
+            if any((x-q)**2+(z-r)**2<21**2 for q,r in occupied):continue
+            occupied.append((x,z))
+            house(x,ground(x,z)-.35,z,u(3.2,6.6),u(3,5),u(3.1,4.4))
+save("Roofs")
+# The textile works are an area reference. Building outlines are interpretive.
+mx,mz=points["mill"]
+for dx,dz in [(-60,0),(0,0),(60,0),(-60,-32),(0,-32),(60,-32)]:
+    x,z=mx+dx,mz+dz
+    house(x,ground(x,z)-.6,z,29.8,10,12,True)
+x,z=mx-24,mz-60
+y=ground(x,z)
 for r1,r2,h1,h2,c in [(2.1,1.05,0,29,"683f32"),(1.05,1.35,29,30,"9a644a"),(1.35,1.3,30,31,"43322d")]:
     strip(ring(x,y+h1,z,r1,12),ring(x,y+h2,z,r2,12),c)
-# Red masonry, drum and belfry represented only as distant skyline forms.
-for x,z,w,h in [(-183,-514,7,10),(-164,-515,4,18)]:
-    y=hill(x,z)
-    house(x,y,z,w,6,h)
-    for r1,r2,b,t,c in [(w*.82,w*.67,3,7,"955e42"),(w*.72,w*.72,7,8,"cdb899"),(w*.71,w*.53,8,11,"306760"),(w*.53,.35,11,12,"48655e"),(.33,.25,12,15,"b09962")]:
-        strip(ring(x,y+h+b,z,r1,12),ring(x,y+h+t,z,r2,12),c)
+# Orthogonal height and plan axes remain in metres.
+for kind in ["church","ascension"]:
+    cx,cz=points[kind]
+    for dx,dz,w,h in [(0,0,10,15),(3,-32,5,23)] if kind=="church" else [(0,0,6,9),(0,-14,3,14)]:
+        x,z=cx+dx,cz+dz
+        y=ground(x,z)
+        house(x,y,z,w,6,h)
+        for r1,r2,b,t,c in [(w*.82,w*.67,3,7,"955e42"),(w*.72,w*.72,7,8,"cdb899"),(w*.71,w*.53,8,11,"306760"),(w*.53,.35,11,12,"48655e"),(.33,.25,12,15,"b09962")]:
+            strip(ring(x,y+h+b,z,r1,12),ring(x,y+h+t,z,r2,12),c)
 save("Yakhroma")
 # Contemporary blue-and-white hall on the panorama. Generic footprint and facade.
-for x in (94,134):
-    z=-345
-    y=hill(x,z)
+for x in (-612,-660):
+    z=-850
+    y=ground(x,z)
     for dx in [-19,19]:
         face("b5bfc4",(x+dx,y-4,z-8),(x+dx,y-4,z+8),(x+dx,y+8,z+8),(x+dx,y+8,z-8))
     for lo,hi,c in [(-4,1,"8c9295"),(1,3,"305f8c"),(3,7,"e2e8eb"),(7,8,"264569")]:
@@ -100,8 +167,8 @@ for x in (94,134):
         face("4a6478",(x+dx-1,y+4,z+8.1),(x+dx+1,y+4,z+8.1),(x+dx+1,y+5.8,z+8.1),(x+dx-1,y+5.8,z+8.1))
     face("d1d9e3",(x-20,y+8,z-9),(x+20,y+8,z-9),(x+20,y+8,z+9),(x-20,y+8,z+9))
 # White residential rows seen on the contemporary city panorama.
-for x,z,n in [(-209,-451,5),(-152,-460,6),(-73,-482,5)]:
-    y=hill(x,z)
+for x,z,n in [(-1920,-1185,5),(-1850,-1175,6),(-2000,-1190,5)]:
+    y=ground(x,z)
     a,b=x-24,x+24
     h=y+n*2.9
     face("aaa9a1",(a,y-5,z),(b,y-5,z),(b,h,z),(a,h,z))
@@ -114,53 +181,31 @@ for x,z,n in [(-209,-451,5),(-152,-460,6),(-73,-482,5)]:
             r=y+.75+2.9*row
             face("4e575e",(t-.8,r,z+.12),(t+.8,r,z+.12),(t+.8,r+1.5,z+.12),(t-.8,r+1.5,z+.12))
 save("Today")
-# Curved embankments follow the relief. This is a compressed interpretive view.
+# Simplified historical landscape corridors only, without operational features.
+xs=range(-1940,1150,14)
 def road(offset,dy=0):
-    out=[]
-    for x in range(-314,315,4):
-        z=-136-9*sin((x+87)*.012)
-        out.append((x,ground(x,z)+.85+dy,z+offset))
-    return out
+    return [(x,ground(x,line("rail",x))+1.4+dy,line("rail",x)+offset) for x in xs]
 for a,b,col in [(-6,-3,"8c8a83"),(-3,3,"706455"),(3,6,"9a9287")]:
-    strip(road(a,-5 if a==-6 else 0),road(b,-5 if b==6 else 0),col)
+    strip(road(a,-6 if a==-6 else 0),road(b,-6 if b==6 else 0),col)
 for s in (-.77,.77):
-    strip(road(s-.14,.13),road(s+.14,.13),"2b2b30")
-    strip(road(s-.14,.13),road(s-.14,.22),"96847b")
-for i in range(-142,142):
-    x=i*.89
-    z=-136-9*sin((x+87)*.012)
-    y=ground(x,z)+.91
-    face("362d26",(x,y,z-1.42),(x+.3,y,z-1.42),(x+.3,y,z+1.42),(x,y,z+1.42))
-for i in range(-7,8):
-    x=i*29
-    z=-136-9*sin((x+87)*.012)+2.4
-    y=ground(x,z-2.4)
-    strip(ring(x,y,z,.16,5),ring(x,y+7,z,.105,5),"4b4134")
-    face("352d2b",(x,6.4+y,z-1),(x,6.4+y,z+1),(x,6.58+y,z+1),(x,6.58+y,z-1))
+    strip(road(s-.17,.13),road(s+.17,.13),"2b2b30")
+for x in range(-1800,1150,39):
+    z=line("rail",x)
+    y=ground(x,z)
+    strip(ring(x,y-2,z+2,.16,5),ring(x,y+7,z+2,.105,5),"4b4134")
+    face("352d2b",(x,6.4+y,z+1),(x,6.4+y,z+3),(x,6.58+y,z+3),(x,6.58+y,z+1))
+def bank(offset,dy):
+    return [(x,-57.2+dy,line("canal",x)+offset) for x in xs]
 for side in [-1,1]:
-    def bank(offset,dy):
-        return [(x,-12.15+dy,-225+offset*side+min(0,x+40)*.07) for x in range(-320,321,5)]
-    strip(bank(0,0),bank(34,0),"839eac")
-    strip(bank(34,0),bank(39,.95),"7e7973")
-    strip(bank(39,.95),bank(45,.95),"b0b6b8")
-    strip(bank(45,.95),bank(51,-1),"a6a7a5")
-    for i in range(125):
-        x=u(-280,280)
-        z=-225+u(2,34)*side+min(0,x+40)*.07
+    strip(bank(0,0),bank(40*side,0),"7796ac")
+    strip(bank(40*side,0),bank(46*side,1.25),"776c61")
+    strip(bank(46*side,1.25),bank(52*side,1.25),"b0b6b8")
+    strip(bank(52*side,1.25),bank(96*side,-4),"a6a7a5")
+    for i in range(160):
+        x=u(-1700,1100)
+        z=line("canal",x)+u(2,34)*side
         w=u(.3,3)
-        face("a5bac6",(x,-12.08,z),(x+w,-12.08,z+1),(x+w*2,-12.08,z-.6))
-# Worn snow road under the opposite bank, with parallel tracks.
-for a,b,col in [(-2.2,2.2,"999590"),(-1,-.72,"726c69"),(.74,1.02,"726c69")]:
-    def road_edge(q):
-        return [(x,ground(x,-282-4*cos(x*.02))+2.1+(.09 if abs(q)<1.2 else 0),-282-4*cos(x*.02)+q) for x in range(-318,319,3)]
-    strip(road_edge(a),road_edge(b),col)
-for x in range(-315,315,3):
-    z=-265+min(0,x+40)*.07
-    if sin(x*.12)+random.random()<.48: continue
-    for j in range(5):
-        t=x+u(-2.2,2.2)
-        h=u(.45,2.4)
-        face(pick(["59615a","5c574a","57483a"]),(t-1,-11.5,z),(t+1,-11.5,z),(t+.5,-11+h,z),(t-.6,-11+h*.8,z))
+        face("a5bac6",(x,-57.07,z),(x+w,-57.07,z+1),(x+w*2,-57.07,z-.6))
 save("Canal")
 # Engraved stone ensemble. Coordinates relative to the pedestal centre.
 def slab(w,d,y,bevel=.12,shift=0):

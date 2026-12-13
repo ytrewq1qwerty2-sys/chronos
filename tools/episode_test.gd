@@ -31,7 +31,16 @@ func _test():
 	for tab in ["Меню","Главы","Карта","Архив","Класс","Источники"]:
 		ui._open(tab)
 		await snap(tab)
-	ui._open("")
+	ui._open("Карта")
+	for layer in 3:
+		ui._era(layer)
+		await snap("map%d"%layer)
+		check(ui.panel=="Карта" and ui.era==layer and doc.blocked,"layer %d"%layer)
+	ui._view(7)
+	await snap("today")
+	check(doc.chapter==7 and doc.valley.stone.visible and not doc.blocked,"map to present")
+	ui._view(2)
+	check(doc.chapter==2 and doc.cinema and not doc.valley.stone.visible,"map to past")
 	doc.cinema=true
 	for i in 8:
 		doc.jump(i,9 if i==1 else 4)

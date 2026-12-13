@@ -187,23 +187,28 @@ func _materials():
 		mats[n]=m
 
 func relief(x:float,z:float)->float:
-	var a=clampf(x/5+64,0,127.999)
-	var b=clampf(z/5+64,0,127.999)
+	# DEM columns run north, rows east. In game +X is east and -Z north.
+	var a=clampf(-z/5+64,0,127.999)
+	var b=clampf(x/5+64,0,127.999)
 	var i=floori(a)+129*floori(b)
 	return lerpf(lerpf(dem[i],dem[i+1],fmod(a,1)),lerpf(dem[i+129],dem[i+130],fmod(a,1)),fmod(b,1))-dem[8320]
+
+func terrace(x:float,z:float)->float:
+	# Local grading for three yards. Never feed it back into the measured profile.
+	return relief(x,z)*lerpf(.27,1.,smoothstep(20,66,Vector2(x,z).length()))
 
 func lane(x:float,z:float)->float:
 	return absf(x-(2.15+1.6*sin(z*.133)))
 
 func height(x:float,z:float)->float:
-	var y=relief(x,z)
+	var y=terrace(x,z)
 	var d=lerpf(lane(x,z),4.0,smoothstep(30,58,absf(z)))
 	var snow=.14*sin(x*.93+sin(z))+.075*cos(z*1.67+x)+.035*sin(x*3.1-z*2.7)
 	y+=snow*(1-smoothstep(28,66,absf(z)))*smoothstep(1.35,3.8,d)+.25*smoothstep(1.2,2.7,d)
 	y-=.065*exp(-pow((d-.73)*5,2))
 	for c in CABINS:
 		var distance=Vector2(x-c.x,z-c.y).length()
-		if distance<8: y=lerpf(relief(c.x,c.y)+.07,y,smoothstep(4.6,8,distance))
+		if distance<8: y=lerpf(terrace(c.x,c.y)+.07,y,smoothstep(4.6,8,distance))
 	return y
 
 func _ground():
@@ -228,7 +233,7 @@ func _ground():
 				if radius<8:
 					var light=sky_map.get_pixel(int(64+p.x*8),int(64+p.y*8))
 					tint*=light.linear_to_srgb().lerp(Color.WHITE,smoothstep(6,8,radius))
-			if y < -12.95 and z< -100: tint=Color("8da5b3")
+			if x< -45: tint=tint.lerp(Color("e5ebf1"),smoothstep(45,200,-x)*.5)
 			st.set_color(tint)
 			st.set_uv(Vector2(x,z)/3.3)
 			st.add_vertex(Vector3(x,y,z))
@@ -247,12 +252,12 @@ func _ground():
 	add_child(floor_mesh)
 	# Separate walkable surface. Filter snow ridges without baking them into steep steps.
 	var surface=HeightMapShape3D.new()
-	surface.map_width=97
+	surface.map_width=225
 	surface.map_depth=225
 	var samples=PackedFloat32Array()
 	for row in 225:
-		for col in 97:
-			var x=(col-48)*.75
+		for col in 225:
+			var x=(col-112)*.75-46
 			var z=(row-112)*.75-46
 			var h=height(x,z)
 			samples.append((.48*h+.13*(height(x-.38,z)+height(x+.38,z)+height(x,z-.38)+height(x,z+.38)))/.75)
@@ -261,7 +266,7 @@ func _ground():
 	var shape=CollisionShape3D.new()
 	shape.shape=surface
 	ground.add_child(shape)
-	ground.position.z=-46
+	ground.position=Vector3(-46,0,-46)
 	ground.scale=Vector3.ONE*.75
 	add_child(ground)
 
@@ -284,7 +289,7 @@ func decorate(model:Node3D):
 func _house(c:Vector3):
 	var h=IZBA.instantiate()
 	decorate(h)
-	h.position=Vector3(c.x,relief(c.x,c.y)-.12,c.y)
+	h.position=Vector3(c.x,terrace(c.x,c.y)-.12,c.y)
 	h.rotation.y=c.z
 	props.add_child(h)
 	box(h,Vector3(0,1.58,0),Vector3(6.44,3.2,8.44))
@@ -325,9 +330,9 @@ func _vegetation():
 			var at=Vector3(x,height(x,z)-.06,z)
 			var rotation_angle=rng.randf()*TAU
 			# Consume the original random sequence before thinning distant tiles.
-			if z< -127 or Vector2(x-20.8,z+19).length()<4:continue
+			if z< -127 or (x< -103 and absf(z+90)<20) or Vector2(x-20.8,z+19).length()<4:continue
 			transforms.append(Transform3D(Basis(Vector3.UP,rotation_angle).scaled(Vector3.ONE*size),at))
-			if tree and absf(x)<31 and z<=31:
+			if tree and x>=-123 and x<31 and z<=31:
 				var trunk=StaticBody3D.new()
 				var collider=CollisionShape3D.new()
 				collider.shape=CylinderShape3D.new()
@@ -345,7 +350,7 @@ func _vegetation():
 			var far=part.name.ends_with("LOD1")
 			if far and not tree:continue
 			for tile in groups:
-				if tree and not far and Vector2(tile).length()>8.5:continue
+				if tree and not far and Vector2(tile).length()>8.5 and (tile.x< -9 or tile.y< -9):continue
 				var batch=MultiMeshInstance3D.new()
 				var multi=MultiMesh.new()
 				multi.transform_format=MultiMesh.TRANSFORM_3D

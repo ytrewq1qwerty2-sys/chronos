@@ -1,0 +1,229 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Яхрома · полоса застройки",
+        "grade": "C",
+        "source": "https://github.com/ytrewq1qwerty2-sys/chronos/blob/graphics-engine-migration/research/valley.md",
+        "era": "modern"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            37.4724916,
+            56.3086336
+          ],
+          [
+            37.4766914,
+            56.301
+          ],
+          [
+            37.4815374,
+            56.2929174
+          ],
+          [
+            37.4862218,
+            56.2851042
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Перемилово · застройка",
+        "grade": "C",
+        "source": "https://github.com/ytrewq1qwerty2-sys/chronos/blob/graphics-engine-migration/research/valley.md",
+        "era": "modern"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            37.4992251,
+            56.3097113
+          ],
+          [
+            37.5005981,
+            56.301
+          ],
+          [
+            37.502375,
+            56.2973179
+          ],
+          [
+            37.5054441,
+            56.2902232
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Канал",
+        "grade": "C",
+        "source": "https://github.com/ytrewq1qwerty2-sys/chronos/blob/graphics-engine-migration/research/valley.md",
+        "era": "modern"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            37.5046364,
+            56.2835775
+          ],
+          [
+            37.5005981,
+            56.2868105
+          ],
+          [
+            37.4974483,
+            56.2901334
+          ],
+          [
+            37.4944599,
+            56.2929174
+          ],
+          [
+            37.4909062,
+            56.29633
+          ],
+          [
+            37.4896947,
+            56.2983956
+          ],
+          [
+            37.4893717,
+            56.301
+          ],
+          [
+            37.4887255,
+            56.30567
+          ],
+          [
+            37.4881602,
+            56.3113278
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Железная дорога",
+        "grade": "C",
+        "source": "https://github.com/ytrewq1qwerty2-sys/chronos/blob/graphics-engine-migration/research/valley.md",
+        "era": "modern"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            37.5054441,
+            56.2835775
+          ],
+          [
+            37.5021327,
+            56.2868105
+          ],
+          [
+            37.4994351,
+            56.2901334
+          ],
+          [
+            37.4980944,
+            56.2929174
+          ],
+          [
+            37.4963983,
+            56.29633
+          ],
+          [
+            37.4952353,
+            56.2983956
+          ],
+          [
+            37.4940884,
+            56.301
+          ],
+          [
+            37.4922792,
+            56.30567
+          ],
+          [
+            37.4911485,
+            56.3113278
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Фабрика",
+        "grade": "C",
+        "source": "https://github.com/ytrewq1qwerty2-sys/chronos/blob/graphics-engine-migration/research/valley.md",
+        "era": "modern"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          37.4837988,
+          56.2895945
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Троицкий храм",
+        "grade": "C",
+        "source": "https://github.com/ytrewq1qwerty2-sys/chronos/blob/graphics-engine-migration/research/valley.md",
+        "era": "modern"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          37.4803905,
+          56.2857418
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Вознесенский храм",
+        "grade": "C",
+        "source": "https://github.com/ytrewq1qwerty2-sys/chronos/blob/graphics-engine-migration/research/valley.md",
+        "era": "modern"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          37.4988697,
+          56.3088401
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Мемориал",
+        "grade": "C",
+        "source": "https://github.com/ytrewq1qwerty2-sys/chronos/blob/graphics-engine-migration/research/valley.md",
+        "era": "modern"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          37.5010343,
+          56.2977849
+        ]
+      }
+    }
+  ]
+}

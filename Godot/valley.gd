@@ -1,7 +1,10 @@
 extends Node3D
 
 # The distant layers stream once. Keep their meshes resident for instant chapter seeks.
-const LAYERS := ["res://valley/Canal.glb", "res://valley/Yakhroma.glb", "res://valley/Today.glb"]
+const LAYERS := ["res://valley/Valley.glb", "res://valley/Canal.glb",
+	"res://valley/Yakhroma.glb", "res://valley/Roofs.glb", "res://valley/Today.glb"]
+var relief: Array = JSON.parse_string(FileAccess.get_file_as_string("res://valley/relief.json"))
+var canal: Array = JSON.parse_string(FileAccess.get_file_as_string("res://valley/landmarks.json")).canal
 var pending := LAYERS.duplicate()
 var hall: Node3D
 var stone: Node3D
@@ -45,6 +48,8 @@ func set_modern(value: bool) -> void:
 
 func _place(scene: PackedScene, near: bool) -> Node3D:
 	var model := scene.instantiate()
+	# The survey uses north/east while local Godot axes point east/south.
+	if not near: model.rotation.y = PI/2
 	var material := StandardMaterial3D.new()
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	material.vertex_color_use_as_albedo = true
@@ -64,10 +69,10 @@ func _process(_delta: float) -> void:
 	match ResourceLoader.load_threaded_get_status(path):
 		ResourceLoader.THREAD_LOAD_LOADED:
 			var node := _place(ResourceLoader.load_threaded_get(path), false)
-			if path == LAYERS[2]:
+			if path.ends_with("/Today.glb"):
 				hall = node
 				hall.visible = stone.visible
-			if path == LAYERS[1]:
+			if path.ends_with("/Roofs.glb"):
 				_treeline()
 			pending.pop_front()
 		ResourceLoader.THREAD_LOAD_INVALID_RESOURCE, ResourceLoader.THREAD_LOAD_FAILED:
@@ -75,46 +80,65 @@ func _process(_delta: float) -> void:
 			pending.pop_front()
 
 
-# Reuse the same detailed alpha atlases as the village. No collision outside the walkable area.
+func _altitude(x: float, z: float) -> float:
+	var a := clampf((x+2592)/32,0,127.9999)
+	var b := clampf((z+2688)/32,0,103.9999)
+	var i := floori(a) + 129*floori(b)
+	return lerpf(lerpf(relief[i], relief[i+1], fmod(a,1)),
+		lerpf(relief[i+129],relief[i+130],fmod(a,1)),fmod(b,1))
+
+
+func _near_water(x: float, z: float) -> bool:
+	for i in range(1,canal.size()):
+		var a: Array = canal[i-1]
+		var b: Array = canal[i]
+		if a[0] <= x and x <= b[0]:
+			return absf(z-lerpf(a[1],b[1],inverse_lerp(a[0],b[0],x)))<74
+	return false
+
+# Billboard textures are orthographic renders of the village trees.
 func _treeline() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1937
 	for species in ["WinterSpruce", "WinterBirch"]:
-		var model: Node3D = load("res://art/trees/" + species + ".glb").instantiate()
-		world.decorate(model)
+		var material := StandardMaterial3D.new()
+		material.albedo_texture = load("res://valley/"+species+".png")
+		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		material.albedo_color = Color("98a5ac")
+		material.alpha_scissor_threshold = .34
+		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		material.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
+		material.billboard_keep_scale = true
+		var mesh := QuadMesh.new()
+		mesh.size = Vector2(.75,1)
+		mesh.material = material
 		var transforms: Array[Transform3D] = []
 		var groves: Array[Vector2] = []
-		for i in 43:
-			groves.append(Vector2(rng.randf_range(-295,295),rng.randf_range(-687,-310)))
-		for i in 440:
+		for i in 140:
+			groves.append(Vector2(rng.randf_range(-2090,1000),rng.randf_range(-2320,-1300)))
+		for i in 2950:
 			var grove := groves[i%groves.size()]
-			var x := clampf(rng.randfn(grove.x,16),-310,310)
-			var z := rng.randfn(grove.y,9)
-			if i < 110:
-				x = rng.randf_range(-310,310)
-				z = rng.randf_range(-176,-154)
-			if i < 26:
-				z = rng.randf_range(-129,-116)
-				if absf(x)<25: continue
-			if z < -320 and z > -386 and x > -155 and x < 165: continue
-			var y: float = world.relief(x,z)
-			if z < -320:
-				var d := -320-z
-				y = lerpf(y+1.4, -3+clampf((d-103)*.176,0,53)+3.5*sin(.021*x+.016*z)+1.9*cos(z*.06), minf(1,d/88))
-			elif z < -272:
-				y += 1.4
-			var size := rng.randf_range(.43,1.03) if i<110 else rng.randf_range(.8,1.78)
-			transforms.append(Transform3D(Basis(Vector3.UP,rng.randf()*TAU).scaled(Vector3.ONE*size),Vector3(x,y-.51,z)))
-		for part in model.find_children("*","MeshInstance3D",true,false):
-			if not part.name.ends_with("LOD1"): continue
-			var batch := MultiMeshInstance3D.new()
-			batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			var multi := MultiMesh.new()
-			multi.transform_format = MultiMesh.TRANSFORM_3D
-			multi.mesh = part.mesh
-			multi.instance_count = transforms.size()
-			for i in transforms.size():
-				multi.set_instance_transform(i,transforms[i])
-			batch.multimesh = multi
-			add_child(batch)
-		model.free()
+			var x := rng.randfn(grove.x,47)
+			var z := rng.randfn(grove.y,38)
+			if i < 860:
+				x = rng.randf_range(-1530,940)
+				z = rng.randf_range(-1010,-350)
+			if i >= 860 and i < 1110:
+				x = rng.randf_range(-860,760)
+				z = rng.randf_range(-310,106)
+			if maxf(absf(x),absf(z))<332 or _near_water(x,z): continue
+			var y := _altitude(x,z)
+			if y < -55.5: continue
+			var height := rng.randf_range(8,21)
+			transforms.append(Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*height),Vector3(x,y+height*.418,z)))
+		var batch := MultiMeshInstance3D.new()
+		batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var multi := MultiMesh.new()
+		multi.transform_format = MultiMesh.TRANSFORM_3D
+		multi.mesh = mesh
+		multi.instance_count = transforms.size()
+		for i in transforms.size():
+			multi.set_instance_transform(i,transforms[i])
+		batch.multimesh = multi
+		batch.rotation.y = PI/2
+		add_child(batch)

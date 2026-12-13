@@ -1,0 +1,205 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Яхрома · ось застройки",
+        "grade": "C",
+        "source": "https://moskva-volga.ru/gallery/picture.php?/941/category/39",
+        "era": "1941"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            37.4725239,
+            56.2999403
+          ],
+          [
+            37.4772891,
+            56.2988716
+          ],
+          [
+            37.4774829,
+            56.2950368
+          ],
+          [
+            37.4805359,
+            56.291211
+          ],
+          [
+            37.4832657,
+            56.2867027
+          ],
+          [
+            37.4839765,
+            56.2830386
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Перемилово · ось застройки",
+        "grade": "C",
+        "source": "https://moskva-volga.ru/gallery/picture.php?/942/category/39",
+        "era": "1941"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            37.501002,
+            56.3117768
+          ],
+          [
+            37.5005981,
+            56.3079421
+          ],
+          [
+            37.5014058,
+            56.3038289
+          ],
+          [
+            37.503328,
+            56.2957732
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Канал",
+        "grade": "C",
+        "source": "https://moskva-volga.ru/gallery/picture.php?/941/category/39",
+        "era": "1941"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            37.4919885,
+            56.3117768
+          ],
+          [
+            37.4910677,
+            56.3050144
+          ],
+          [
+            37.4915846,
+            56.3001648
+          ],
+          [
+            37.4932969,
+            56.29589
+          ],
+          [
+            37.4971575,
+            56.2917768
+          ],
+          [
+            37.5003881,
+            56.2877714
+          ],
+          [
+            37.5039418,
+            56.2830386
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Железная дорога",
+        "grade": "C",
+        "source": "https://moskva-volga.ru/gallery/picture.php?/941/category/39",
+        "era": "1941"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            37.4945245,
+            56.3117768
+          ],
+          [
+            37.4940076,
+            56.3045115
+          ],
+          [
+            37.4954291,
+            56.3019699
+          ],
+          [
+            37.498579,
+            56.2980274
+          ],
+          [
+            37.5005012,
+            56.2946507
+          ],
+          [
+            37.5039418,
+            56.2892892
+          ],
+          [
+            37.5067848,
+            56.2830386
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Фабрика",
+        "grade": "C",
+        "source": "https://github.com/ytrewq1qwerty2-sys/chronos/blob/graphics-engine-migration/research/valley.md",
+        "era": "1941"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          37.4837988,
+          56.2895945
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Троицкий храм",
+        "grade": "C",
+        "source": "https://github.com/ytrewq1qwerty2-sys/chronos/blob/graphics-engine-migration/research/valley.md",
+        "era": "1941"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          37.4803905,
+          56.2857418
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Вознесенский храм",
+        "grade": "C",
+        "source": "https://github.com/ytrewq1qwerty2-sys/chronos/blob/graphics-engine-migration/research/valley.md",
+        "era": "1941"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          37.4988697,
+          56.3088401
+        ]
+      }
+    }
+  ]
+}

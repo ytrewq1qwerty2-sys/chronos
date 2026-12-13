@@ -6,7 +6,7 @@ import numpy as np
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
-LAT, LON = 56.301, 37.4930
+LAT, LON = 56.301, 37.499952
 STEP, HALF = 5, 320
 
 
@@ -35,15 +35,15 @@ def sample(path):
     r, c = np.floor(rows).astype(int), np.floor(cols).astype(int)
     if r.min() < 0 or c.min() < 0 or r.max() + 1 >= elevation.shape[0] or c.max() + 1 >= elevation.shape[1]:
         raise ValueError("Requested area exceeds source tile")
-    # Rows are Godot Z (east), columns are Godot X (north).
+    # Rows are east (+X), columns are north (-Z).
     dr, dc = rows - r, cols - c
     left = (1 - dr) * elevation[r, c] + dr * elevation[r + 1, c]
     right = (1 - dr) * elevation[r, c + 1] + dr * elevation[r + 1, c + 1]
     result = (1 - dc) * left + dc * right
     assert result.shape == (129, 129) and np.isfinite(result).all()
-    # On N56 E037 the requested centre is at raw row 2516.4 and column 1183.2.
-    centre = elevation[2516:2518, 1183:1185]
-    assert np.isclose(result[64, 64], [0.6, 0.4] @ centre @ [0.8, 0.2])
+    # On N56 E037 the requested centre is at raw row 2516.4 and column 1199.8848.
+    centre = elevation[2516:2518, 1199:1201]
+    assert np.isclose(result[64, 64], [0.6, 0.4] @ centre @ [0.1152, 0.8848])
     return result
 
 

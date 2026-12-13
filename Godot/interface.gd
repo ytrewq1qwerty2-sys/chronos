@@ -301,9 +301,9 @@ func caption(line:String,ratio:float):
 		nearest=-1
 		var xz=Vector2(pos.x,pos.z)
 		if doc.chapter>=6 and xz.distance_to(Vector2(20.8,-19))<8:nearest=14
-		elif pos.z< -108:nearest=9
-		elif pos.z< -88:nearest=10
-		elif pos.z< -65:nearest=8
+		elif pos.x< -108:nearest=9
+		elif pos.x< -88:nearest=10
+		elif pos.x< -65:nearest=8
 		elif xz.distance_to(Vector2(4.5,-2.5))<4:nearest=13
 		elif xz.distance_to(Vector2(-6,-6))<9 or xz.distance_to(Vector2(12,-18))<9:nearest=12
 		point.visible=nearest>=0 and safe.size.x>safe.size.y
@@ -314,7 +314,7 @@ func caption(line:String,ratio:float):
 			point.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		point.mouse_filter=Control.MOUSE_FILTER_STOP if nearest>=0 else Control.MOUSE_FILTER_IGNORE
 	if safe.size.y>safe.size.x:line="Поверните телефон горизонтально"
-	elif (doc.exploring or not doc.cinema) and (abs(pos.x)>28 or pos.z>28 or pos.z< -120):line="Край доступной территории"
+	elif (doc.exploring or not doc.cinema) and (pos.x>28 or pos.x< -120 or pos.z>28 or pos.z< -120):line="Край доступной территории"
 	elif doc.ended and not doc.exploring:line="Конец рассказа   ·   В меню доступна свободная прогулка"
 	if is_instance_valid(insert):
 		insert.visible=doc.seconds>=7 and doc.seconds<13
@@ -332,6 +332,7 @@ func _pause():
 		doc.refresh()
 
 func _open(tab:String):
+	if tab=="Карта" and panel!="Карта":era=int(doc.chapter>=6)
 	panel=tab
 	doc.blocked=tab!=""
 	if tab=="Архив":archive_index=doc.chapter
@@ -449,40 +450,60 @@ func _archive(origin:Vector2,width:float,portrait:bool):
 	_button("Смотреть",Rect2(origin.x+width/2-77,y,154,52),_select.bind(archive_index),true,17)
 	_button("Далее",Rect2(origin.x+width-113,y,113,52),_browse.bind(1),false,17)
 
+var era:=0
+
+func _era(i:int):
+	era=i
+	_open("Карта")
+
+func _view(i:int):
+	doc.cinema=true
+	_select(i)
+
 func _map(origin:Vector2,width:float,portrait:bool):
-	var w=width if portrait else width*.55
-	var map=Control.new()
-	map.position=origin
-	map.size=Vector2(w,320)
+	var side=minf(310 if portrait else 366,width if portrait else width*.45)
+	var map=TextureRect.new()
+	map.texture=load("res://art/modern.png" if era==1 else "res://art/1941.png")
+	map.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	map.position=origin+Vector2((width-side)/2 if portrait else 0.,0)
+	map.size=Vector2.ONE*side
 	_page.add_child(map)
-	map.draw.connect(func():
-		for j in 40:
-			for i in 55:
-				var h=doc.world.relief(j*6-120,i*9-420)
-				map.draw_rect(Rect2(i*w/55,j*8,w/55+1,9),Color("2b3c49").lerp(Color("879886"),clampf((h+22)/40,0,1)))
-		var font=ThemeDB.fallback_font
-		map.draw_dashed_line(Vector2(w*.565,0),Vector2(w*.565,320),Color("e7dbb2"),2,6)
-		map.draw_string(font,Vector2(w*.60,285),"Железная дорога",0,-1,14)
-		map.draw_line(Vector2(w*.394,0),Vector2(w*.394,320),Color("78bfd9"),14)
-		map.draw_string(font,Vector2(14,32),"Яхрома",0,-1,17)
-		map.draw_string(font,Vector2(w*.42,295),"Канал",0,-1,16)
-		map.draw_string(font,Vector2(w*.62,100),"Высота",0,-1,17)
-		map.draw_string(font,Vector2(w*.64,235),"Перемилово",0,-1,17)
-		var pos:Vector3=doc.world.observer.position
-		map.draw_circle(Vector2((pos.z+420)/495*w,(pos.x+120)/240*320),7,WHITE)
+	var marker=Control.new()
+	map.add_child(marker)
+	var pos:Vector3=doc.world.observer.position
+	var dot=Vector2(pos.x+2200,pos.z+1200)*side/3200
+	marker.draw.connect(func():
+		marker.draw_circle(dot,10,Color("214d8a44"))
+		marker.draw_circle(dot,7,WHITE)
+		marker.draw_circle(dot,5,Color("1854ab"))
 	)
-	var start=origin+Vector2(0,337) if portrait else origin+Vector2(w+20,0)
+	var start=origin+Vector2(0,side+10) if portrait else origin+Vector2(side+24,0)
 	var space=width+origin.x-start.x
-	_paragraph("Схема местности · север внизу\nТочка показывает наблюдателя. Дворы и памятная плита условны.",start,space,16)
+	var third=(space-16)/3
 	for i in 3:
-		_button(["Улица","Обзор долины","Место памяти · сегодня"][i],Rect2(start+Vector2(0,96+i*68),Vector2(space,56)),_travel.bind(i),false,17)
+		_button(["1941","Сегодня","События"][i],Rect2(start+Vector2(i*(third+8),0),Vector2(third,49)),_era.bind(i),era==i,17)
+	if era==2:
+		_paragraph("Битва за Москву   /   1941 год\nВыберите дату для показа главы.",start+Vector2(0,64),space,17)
+		for i in 3:
+			_button(["30 сентября    Начало битвы","Конец ноября    Два берега","5–6 декабря    Контрнаступление"][i],Rect2(start+Vector2(0,121+54*i),Vector2(space,48)),_view.bind([1,2,4][i]),false,16)
+		_button("Обзорная карта · 1981 ↗",Rect2(start+Vector2(0,286),Vector2(space,48)),OS.shell_open.bind("https://www.prlib.ru/node/400106"),false,16)
+		return
+	var past=era==0
+	_text("Схема по листам 1941 года" if past else "Современная схема",start+Vector2(0,64),21,WHITE,.6)
+	_paragraph("Канал разделяет Яхрому и Перемилово. Коричневым показана застройка, синей точкой — место прогулки. Дворы условны." if past else "На высоте появился мемориал. Канал получил имя Москвы. Синяя точка — место прогулки. Плита в игре условна.",start+Vector2(0,99),space,17)
+	var half=(space-10)/2
+	var photo="https://moskva-volga.ru/gallery/picture.php?/1208/category/51" if past else "https://savelrr.ru/content/oldmedia/gallery/yahroma04.jpg"
+	var actions=[_view.bind(2 if past else 7),OS.shell_open.bind(photo),_travel.bind(0),_travel.bind(1),_record.bind(24+era),_travel.bind(2)]
+	for i in 6:
+		var caption=["Панорама 3D","Аэрофото 1942 ↗" if past else "Фото долины ↗","Улица","Обзор долины","Как проверяли","Место памяти"][i]
+		_button(caption,Rect2(start+Vector2(i%2*(half+10),184+floori(i/2.)*55),Vector2(half,49)),actions[i],i==0,16)
 
 func _travel(i:int):
-	var p=[Vector2(1.35,8),Vector2(-12,-114),Vector2(20,-13),Vector2(20,-13)][i]
+	var p=[Vector2(1.35,8),Vector2(-115,-90),Vector2(20,-13),Vector2(20,-13)][i]
 	var player=doc.world.observer
 	player.position=Vector3(p.x,doc.world.height(p.x,p.y)+.24,p.y)
-	player.rotation.y=[.24,0.,-.16,-.16][i]
-	player.camera.rotation.x=[.04,-.1,0.,0.][i]
+	player.rotation.y=[.24,2.13,-.16,-.16][i]
+	player.camera.rotation.x=[.04,-.12,0.,0.][i]
 	player.reset_physics_interpolation()
 	doc.cinema=false
 	if i==2 and doc.chapter!=7:doc.jump(7)

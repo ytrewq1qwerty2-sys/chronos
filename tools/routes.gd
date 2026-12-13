@@ -19,6 +19,10 @@ func route(label:String,at:Vector2,heading:float,frames:int,min_distance:float):
 	var times=[]
 	var start_usec=Time.get_ticks_usec()
 	for j in frames:
+		# The desktop may release input on focus loss. Resume the simulated hold.
+		if not player._keys.has(KEY_W):
+			print("Resuming route after focus change")
+			player._keys[KEY_W]=true
 		var y=player.position.y
 		await physics_frame
 		times.append((Time.get_ticks_usec()-start_usec)*.001)
@@ -41,6 +45,7 @@ func _test():
 	root.size=Vector2i(640,320)
 	for j in 35:await process_frame
 	await route("Slope",Vector2(1,-43),0.,720,34)
+	await route("West overlook",Vector2(-115,-90),2.13,90,4)
 	await route("Fence slide",Vector2(-7,1.52),-1.28,100,4)
 	var p=Vector2(3.75,2.7).rotated(-.35)+Vector2(-6,-6)
 	await route("Cabin slide",p,.67,58,2.35)

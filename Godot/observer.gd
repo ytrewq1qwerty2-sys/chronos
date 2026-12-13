@@ -148,7 +148,7 @@ func _physics_process(delta: float) -> void:
 	var desired := global_basis * Vector3(input.x, 0, input.y) * WALK_SPEED
 	_speed = _speed.move_toward(Vector2(desired.x, desired.z), ACCELERATION * delta)
 	# Fade only the outward component at the edge of the surveyed patch.
-	velocity.x = _speed.x * smoothstep(0.0,1.8,30-position.x*signf(_speed.x))
+	velocity.x = _speed.x * smoothstep(0.0,1.8,30-position.x if _speed.x>0 else position.x+122)
 	velocity.z = _speed.y * smoothstep(0.0,1.8,30-position.z if _speed.y>0 else position.z+122)
 	if is_on_floor():
 		velocity.y = 0.0
@@ -156,8 +156,8 @@ func _physics_process(delta: float) -> void:
 		velocity += get_gravity() * delta
 	move_and_slide()
 	var pos := global_position
-	var edge := minf(30.0 - absf(pos.x), minf(pos.z + 122.0, 30.0 - pos.z))
+	var edge := minf(minf(pos.x+122,30.0-pos.x), minf(pos.z + 122.0, 30.0 - pos.z))
 	if edge < 1.8:
-		pos.x = clampf(pos.x, -30, 30)
+		pos.x = clampf(pos.x, -122, 30)
 		pos.z = clampf(pos.z, -122, 30)
 		global_position = pos

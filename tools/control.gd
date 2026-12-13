@@ -23,6 +23,9 @@ func _test():
 		for j in 8:await process_frame
 		await RenderingServer.frame_post_draw
 		get_viewport_image(i)
+	world._menu()
+	world.queue_free()
+	for j in 4:await process_frame
 	quit()
 func get_viewport_image(i):
 	root.get_texture().get_image().save_png(OS.get_environment("CHRONOS_CAPTURE")+"/control%d.png"%i)
