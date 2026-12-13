@@ -1,0 +1,5 @@
+Перемиловская высота. Зима 1941 года
+https://github.com/ytrewq1qwerty2-sys/chronos/tree/graphics-engine-migration/research
+
+produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.
+CHRONOS • Godot Engine https://godotengine.org/license • Poly Haven CC0 https://polyhaven.com/a/rough_wood https://polyhaven.com/a/snow_02 https://polyhaven.com/a/winter_sky
