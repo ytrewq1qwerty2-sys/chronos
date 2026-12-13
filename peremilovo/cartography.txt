@@ -1,0 +1,5 @@
+CHRONOS • Перемиловская высота • f3c48a0b9b85393706cf04ca3ae13bf9f4e7002c
+Меню → Карта → 1941 / Сегодня / События
+https://github.com/ytrewq1qwerty2-sys/chronos/tree/graphics-engine-migration/research/cartography
+https://github.com/ytrewq1qwerty2-sys/chronos/blob/graphics-engine-migration/research/sheets.md
+https://github.com/ytrewq1qwerty2-sys/chronos/blob/graphics-engine-migration/research/review.md
