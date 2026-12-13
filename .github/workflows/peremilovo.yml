@@ -32,7 +32,9 @@ jobs:
           "$RUNNER_TEMP/godot" --headless --path Godot --import
           "$RUNNER_TEMP/godot" --headless --path Godot --script ../tools/touch_test.gd
           "$RUNNER_TEMP/godot" --headless --path Godot --script ../tools/walk_test.gd
+          timeout 80 "$RUNNER_TEMP/godot" --headless --path Godot --script ../tools/episode_test.gd
           "$RUNNER_TEMP/godot" --headless --path Godot --export-release Web
+          python3 tools/offline.py
           cp Godot/credits.txt output/web/
       - uses: actions/checkout@v4
         with:

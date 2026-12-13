@@ -18,4 +18,7 @@ func _test():
 	for i in 100: await physics_frame
 	var stopped=player.is_on_floor() and player.position.z>1.3 and player.position.z<1.6
 	print("Fence test ",player.position," ",stopped)
+	world._menu()
+	world.queue_free()
+	for i in 3:await process_frame
 	quit(0 if stopped else 1)

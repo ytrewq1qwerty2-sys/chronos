@@ -11,6 +11,7 @@ var observer = OBSERVER.new()
 var env := Environment.new()
 var sun := DirectionalLight3D.new()
 var ui
+var doc=preload("res://documentary.gd").new()
 var playing := false
 var quality := 1
 var target := 30
@@ -35,9 +36,15 @@ func _ready():
 	observer.rotation.y = .24
 	observer.camera.fov = 58
 	observer.camera.rotation.x = .04
-	_profile(1)
+	add_child(doc)
+	doc.setup(self)
+	_profile(doc.save.get_value("story","profile",1))
+	_fps(doc.save.get_value("story","fps",30))
 	if ResourceLoader.exists("res://interface.gd"):
 		ui=load("res://interface.gd").new()
+		ui.doc=doc
+		ui._profile=quality
+		ui._fps=target
 		add_child(ui)
 		get_window().size_changed.connect(_resize)
 		ui.start.connect(_play)
@@ -60,6 +67,7 @@ func _resize():
 		observer.camera.rotation.y=0
 
 func _menu():
+	if playing:doc.leave()
 	playing=false
 	observer._reset_controls()
 	observer.process_mode=Node.PROCESS_MODE_DISABLED
@@ -77,6 +85,7 @@ func _play():
 		DisplayServer.screen_set_orientation(DisplayServer.SCREEN_SENSOR_LANDSCAPE)
 	Engine.max_fps=target
 	if ui: ui.play()
+	doc.begin()
 
 func _fps(value:int):
 	target=value
@@ -169,9 +178,12 @@ func _materials():
 		m.normal_enabled=true
 		m.normal_texture=load("res://art/trees/"+n+"_Normal.png")
 		if n=="WinterFoliage":
-			m.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-			m.alpha_scissor_threshold=.43
-			m.cull_mode=BaseMaterial3D.CULL_DISABLED
+			var moving=ShaderMaterial.new()
+			moving.shader=preload("res://branches.gdshader")
+			moving.set_shader_parameter("leaves",m.albedo_texture)
+			moving.set_shader_parameter("relief",m.normal_texture)
+			mats[n]=moving
+			continue
 		mats[n]=m
 
 func relief(x:float,z:float)->float:
@@ -185,9 +197,9 @@ func lane(x:float,z:float)->float:
 
 func height(x:float,z:float)->float:
 	var y=relief(x,z)
-	var d=lane(x,z)
+	var d=lerpf(lane(x,z),4.0,smoothstep(30,58,absf(z)))
 	var snow=.14*sin(x*.93+sin(z))+.075*cos(z*1.67+x)+.035*sin(x*3.1-z*2.7)
-	y+=snow*smoothstep(1.35,3.8,d)+.25*smoothstep(1.2,2.7,d)
+	y+=snow*(1-smoothstep(28,66,absf(z)))*smoothstep(1.35,3.8,d)+.25*smoothstep(1.2,2.7,d)
 	y-=.065*exp(-pow((d-.73)*5,2))
 	for c in CABINS:
 		var distance=Vector2(x-c.x,z-c.y).length()
@@ -208,7 +220,7 @@ func _ground():
 		for i in n:
 			var x=axis[i]
 			var y=height(x,z)
-			var road=smoothstep(.9,2.5,lane(x,z))
+			var road=maxf(smoothstep(.9,2.5,lane(x,z)),smoothstep(30,58,absf(z)))
 			var tint=Color("ccd1d5").lerp(Color.WHITE,road)
 			for c in CABINS:
 				var p=Vector2(x-c.x,z-c.y).rotated(c.z)
@@ -233,10 +245,25 @@ func _ground():
 	snow.normal_scale=.69
 	floor_mesh.material_override=snow
 	add_child(floor_mesh)
-	floor_mesh.create_trimesh_collision()
-	for s in [-1,1]:
-		box(self,Vector3(s*24,0,0),Vector3(.4,60,54))
-		box(self,Vector3(0,0,s*26),Vector3(50,60,.4))
+	# Separate walkable surface. Filter snow ridges without baking them into steep steps.
+	var surface=HeightMapShape3D.new()
+	surface.map_width=97
+	surface.map_depth=225
+	var samples=PackedFloat32Array()
+	for row in 225:
+		for col in 97:
+			var x=(col-48)*.75
+			var z=(row-112)*.75-46
+			var h=height(x,z)
+			samples.append((.48*h+.13*(height(x-.38,z)+height(x+.38,z)+height(x,z-.38)+height(x,z+.38)))/.75)
+	surface.map_data=samples
+	var ground=StaticBody3D.new()
+	var shape=CollisionShape3D.new()
+	shape.shape=surface
+	ground.add_child(shape)
+	ground.position.z=-46
+	ground.scale=Vector3.ONE*.75
+	add_child(ground)
 
 func box(parent:Node3D,center:Vector3,size:Vector3):
 	var body=StaticBody3D.new()
@@ -296,8 +323,19 @@ func _vegetation():
 			if blocked:continue
 			var size=rng.randf_range(.62,1.32)
 			var at=Vector3(x,height(x,z)-.06,z)
-			transforms.append(Transform3D(Basis(Vector3.UP,rng.randf()*TAU).scaled(Vector3.ONE*size),at))
-			if tree and at.length()<40:box(self,at+Vector3.UP*2,Vector3(.44,4,.44))
+			var rotation_angle=rng.randf()*TAU
+			# Consume the original random sequence before thinning distant tiles.
+			if z< -127 or Vector2(x-20.8,z+19).length()<4:continue
+			transforms.append(Transform3D(Basis(Vector3.UP,rotation_angle).scaled(Vector3.ONE*size),at))
+			if tree and absf(x)<31 and z<=31:
+				var trunk=StaticBody3D.new()
+				var collider=CollisionShape3D.new()
+				collider.shape=CylinderShape3D.new()
+				collider.shape.radius=(.128 if species=="Birch" else .18)*size
+				collider.shape.height=4
+				trunk.add_child(collider)
+				trunk.position=at+Vector3.UP*1.8
+				add_child(trunk)
 		var groups={}
 		for t in transforms:
 			var tile=Vector2i(floori(t.origin.x/16),floori(t.origin.z/16))
@@ -307,7 +345,7 @@ func _vegetation():
 			var far=part.name.ends_with("LOD1")
 			if far and not tree:continue
 			for tile in groups:
-				if tree and not far and Vector2(tile).length()>5.5:continue
+				if tree and not far and Vector2(tile).length()>8.5:continue
 				var batch=MultiMeshInstance3D.new()
 				var multi=MultiMesh.new()
 				multi.transform_format=MultiMesh.TRANSFORM_3D
@@ -316,12 +354,17 @@ func _vegetation():
 				multi.instance_count=group.size()
 				for i in group.size():multi.set_instance_transform(i,group[i])
 				batch.multimesh=multi
+				batch.set_meta("species",species)
 				if far or not tree:batch.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				if far:batch.set_meta("distant",true)
 				if tree:graphics.append(batch)
 				else:batch.visibility_range_end=34
 				props.add_child(batch)
 		model.free()
+
+func _notification(what):
+	if playing and what in [NOTIFICATION_APPLICATION_PAUSED,NOTIFICATION_APPLICATION_FOCUS_OUT]:
+		doc.store()
 
 func _capture():
 	for i in 8:await get_tree().process_frame

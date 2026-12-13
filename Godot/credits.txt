@@ -1,2 +1,8 @@
 produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.
 CHRONOS • Godot Engine https://godotengine.org/license • Poly Haven CC0 https://polyhaven.com/a/rough_wood https://polyhaven.com/a/snow_02 https://polyhaven.com/a/winter_sky
+RIA Novosti archive, image #133590 / Leonid Dorenskiy / CC-BY-SA 3.0
+https://commons.wikimedia.org/wiki/File:RIAN_archive_133590_Sanitary_detachment_in_the_Moscow_street,_1941.jpg
+RIA Novosti archive, image #669616 / Anatoliy Garanin / CC-BY-SA 3.0
+https://commons.wikimedia.org/wiki/File:RIAN_archive_669616_Wartime_city_life_-_Moscow_in_October_-_December_1941.jpg
+Both photographs resized to 1152 px, same license https://creativecommons.org/licenses/by-sa/3.0/
+Локальная озвучка Piper ru_RU-denis-medium · https://huggingface.co/rhasspy/piper-voices/blob/main/ru/ru_RU/denis/medium/MODEL_CARD

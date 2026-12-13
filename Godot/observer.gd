@@ -12,18 +12,23 @@ var _dragging := false
 var _axis := Vector2.ZERO
 var _origin := Vector2.ZERO
 var _radius := 58.0
+var _pending := Vector2.ZERO
+var _speed := Vector2.ZERO
 var _keys: Dictionary = {}
 
 
 func _ready() -> void:
 	var shape := CapsuleShape3D.new()
-	shape.radius = 0.32
+	shape.radius = 0.28
 	shape.height = 1.83
 	var collider := CollisionShape3D.new()
 	collider.shape = shape
 	collider.position.y = shape.height * 0.5
 	add_child(collider)
-	floor_snap_length = 0.42
+	floor_snap_length = 0.45
+	floor_max_angle = deg_to_rad(48)
+	max_slides = 8
+	safe_margin = 0.003
 	floor_constant_speed = true
 	camera.position.y = 1.65
 	camera.near = 0.055
@@ -49,6 +54,9 @@ func _draw_stick() -> void:
 
 func _reset_controls() -> void:
 	_keys.clear()
+	_pending = Vector2.ZERO
+	_speed = Vector2.ZERO
+	velocity = Vector3.ZERO
 	_axis = Vector2.ZERO
 	_move_touch = -1
 	_look_touch = -1
@@ -87,15 +95,22 @@ func _begin_touch(id: int, point: Vector2) -> void:
 
 func _look(delta: Vector2) -> void:
 	var scale_factor := 2.35 / maxf(1.0, get_viewport().get_visible_rect().size.y)
-	rotate_y(-delta.x * scale_factor)
-	camera.rotation.x = clampf(camera.rotation.x - delta.y * scale_factor, -MAX_PITCH, MAX_PITCH)
+	_pending += (delta * scale_factor).limit_length(0.32)
 
 
 # Release even if a gesture ends over a GUI control. New gestures only begin after GUI dispatch.
 func _input(event: InputEvent) -> void:
 	if event.device == InputEvent.DEVICE_ID_EMULATION:
 		return
-	if event is InputEventScreenTouch and (not event.pressed or event.canceled):
+	# Continue a gesture across HUD buttons once its finger has been claimed.
+	if event is InputEventScreenDrag:
+		if event.index == _move_touch:
+			var raw: Vector2 = ((event.position - _origin) / _radius).limit_length()
+			_axis = raw.normalized() * smoothstep(0.075, 0.88, raw.length())
+			_stick.queue_redraw()
+		elif event.index == _look_touch:
+			_look(event.relative)
+	elif event is InputEventScreenTouch and (not event.pressed or event.canceled):
 		if event.index == _move_touch:
 			_move_touch = -1
 			_axis = Vector2.ZERO
@@ -113,12 +128,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventScreenTouch and event.pressed and not event.canceled:
 		_begin_touch(event.index, event.position)
-	elif event is InputEventScreenDrag:
-		if event.index == _move_touch:
-			_axis = ((event.position - _origin) / (_radius * 0.76)).limit_length()
-			_stick.queue_redraw()
-		elif event.index == _look_touch:
-			_look(event.relative)
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		_dragging = event.pressed
 	elif event is InputEventMouseMotion and _dragging:
@@ -129,15 +138,26 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	var turn := _pending * (1.0 - exp(-32.0 * delta))
+	_pending -= turn
+	rotate_y(-turn.x)
+	camera.rotation.x = clampf(camera.rotation.x - turn.y, -MAX_PITCH, MAX_PITCH)
 	var keyboard := Vector2(int(_keys.has(KEY_D)) - int(_keys.has(KEY_A)),
 			int(_keys.has(KEY_S)) - int(_keys.has(KEY_W)))
 	var input := (keyboard + _axis).limit_length()
 	var desired := global_basis * Vector3(input.x, 0, input.y) * WALK_SPEED
-	var planar := Vector2(velocity.x, velocity.z).move_toward(Vector2(desired.x, desired.z), ACCELERATION * delta)
-	velocity.x = planar.x
-	velocity.z = planar.y
+	_speed = _speed.move_toward(Vector2(desired.x, desired.z), ACCELERATION * delta)
+	# Fade only the outward component at the edge of the surveyed patch.
+	velocity.x = _speed.x * smoothstep(0.0,1.8,30-position.x*signf(_speed.x))
+	velocity.z = _speed.y * smoothstep(0.0,1.8,30-position.z if _speed.y>0 else position.z+122)
 	if is_on_floor():
 		velocity.y = 0.0
 	else:
 		velocity += get_gravity() * delta
 	move_and_slide()
+	var pos := global_position
+	var edge := minf(30.0 - absf(pos.x), minf(pos.z + 122.0, 30.0 - pos.z))
+	if edge < 1.8:
+		pos.x = clampf(pos.x, -30, 30)
+		pos.z = clampf(pos.z, -122, 30)
+		global_position = pos
