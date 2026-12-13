@@ -1,0 +1,48 @@
+name: Peremilovo
+on:
+  push:
+    branches: [graphics-engine-migration]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: peremilovo-pages
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install verified Godot 4.8 and single-thread templates
+        working-directory: ${{ runner.temp }}
+        run: |
+          url=https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable
+          curl -fsSL --retry 3 "${url}_linux.x86_64.zip" -o engine.zip
+          curl -fsSL --retry 3 "${url}_export_templates.tpz" -o templates.tpz
+          echo "df6cc1aa1dab73ae61bfe9607a4cbcd8e9d8312f1c2792bc7234c2c3bb3b8893  engine.zip" | sha256sum -c
+          echo "b8469c093e25fab3b78c8e3e12474cd962550116ba363eac7bb83adc9c730c78  templates.tpz" | sha256sum -c
+          unzip -q engine.zip
+          mv Godot_v4.8-stable_linux.x86_64 godot
+          chmod +x godot
+          unzip -qjo templates.tpz 'templates/web_nothreads_*.zip' -d "$HOME/.local/share/godot/export_templates/4.8.stable"
+      - name: Import, verify input and export Web
+        run: |
+          mkdir -p output/web
+          "$RUNNER_TEMP/godot" --headless --path Godot --import
+          "$RUNNER_TEMP/godot" --headless --path Godot --script ../tools/touch_test.gd
+          "$RUNNER_TEMP/godot" --headless --path Godot --export-release Web
+          cp Godot/credits.txt output/web/
+      - uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          path: site
+      - name: Update only the Peremilovo preview
+        run: |
+          mkdir -p site/peremilovo
+          cp -R output/web/. site/peremilovo/
+          cd site
+          git config user.name github-actions[bot]
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add peremilovo
+          git diff --cached --quiet || git commit -m "Update Peremilovo from $GITHUB_SHA"
+          git push origin HEAD:gh-pages

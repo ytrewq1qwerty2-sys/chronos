@@ -7,3 +7,6 @@ output/
 .DS_Store
 .env*
 .pnpm-store/
+Godot/.godot/
+Godot/build/
+Godot/*.tmp
