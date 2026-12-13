@@ -1,2 +1,0 @@
-# chronos
-CHRONOS Interactive History
